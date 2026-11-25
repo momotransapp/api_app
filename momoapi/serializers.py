@@ -122,13 +122,14 @@ class SouscrireAbonnementSerializer(serializers.Serializer):
 
 class BoutiqueSerializer(serializers.ModelSerializer):
     proprietaire_nom = serializers.SerializerMethodField()
+    role_courant = serializers.SerializerMethodField()
 
     class Meta:
         model  = Boutique
         fields = [
             'id', 'nom', 'couleur', 'devise', 'adresse',
             'latitude', 'longitude', 'active', 'seuil_alerte_solde',
-            'proprietaire', 'proprietaire_nom', 'cree_le',
+            'proprietaire', 'proprietaire_nom', 'role_courant', 'cree_le',
         ]
         read_only_fields = ['id', 'proprietaire', 'cree_le']
         # 0 désactive l'alerte « solde bas »
@@ -136,6 +137,17 @@ class BoutiqueSerializer(serializers.ModelSerializer):
 
     def get_proprietaire_nom(self, obj):
         return f"{obj.proprietaire.prenom} {obj.proprietaire.nom}"
+
+    def get_role_courant(self, obj):
+        request = self.context.get('request')
+        if not request or not request.user or not request.user.is_authenticated:
+            return None
+        if obj.proprietaire_id == request.user.id:
+            return 'proprietaire'
+        membre = MembreBoutique.objects.filter(
+            boutique=obj, utilisateur=request.user, actif=True,
+        ).values_list('role', flat=True).first()
+        return membre
 
 
 class MembreBoutiqueSerializer(serializers.ModelSerializer):

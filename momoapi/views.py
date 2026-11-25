@@ -745,7 +745,7 @@ def mes_boutiques(request):
  
         # Récupérer les boutiques actives correspondantes
         boutiques = Boutique.objects.filter(id__in=boutique_ids, active=True)
-        return Response(BoutiqueSerializer(boutiques, many=True).data)
+        return Response(BoutiqueSerializer(boutiques, many=True, context={'request': request}).data)
  
     # ── POST : créer une boutique ─────────────────────────────────────────
     ok, msg = _verifier_limite_boutiques(request.user)
@@ -769,7 +769,7 @@ def mes_boutiques(request):
         role='proprietaire',
     )
  
-    return Response(BoutiqueSerializer(boutique).data, status=201)
+    return Response(BoutiqueSerializer(boutique, context={'request': request}).data, status=201)
  
  
 
@@ -791,7 +791,7 @@ def detail_boutique(request, boutique_id):
         return refus
 
     if request.method == 'GET':
-        return Response(BoutiqueSerializer(boutique).data)
+        return Response(BoutiqueSerializer(boutique, context={'request': request}).data)
 
     # Seul le propriétaire peut modifier / supprimer
     if boutique.proprietaire != request.user:
@@ -801,7 +801,7 @@ def detail_boutique(request, boutique_id):
         serializer = BoutiqueSerializer(boutique, data=request.data, partial=True)
         if serializer.is_valid():
             serializer.save()
-            return Response(serializer.data)
+            return Response(BoutiqueSerializer(boutique, context={'request': request}).data)
         return Response(serializer.errors, status=400)
 
     if request.method == 'DELETE':
@@ -819,12 +819,20 @@ def _verifier_limite_membres(boutique):
     return True, None
 
 
+def _peut_gerer_membres(boutique, utilisateur):
+    """La gestion des utilisateurs est réservée au propriétaire et aux admins."""
+    return MembreBoutique.objects.filter(
+        boutique=boutique, utilisateur=utilisateur, actif=True,
+        role__in=('proprietaire', 'admin'),
+    ).exists()
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated, EstVerifie])
 def membres_boutique(request, boutique_id):
     """
-    GET  /boutiques/<boutique_id>/membres/  → lister les membres
-    POST /boutiques/<boutique_id>/membres/  → ajouter un membre (propriétaire)
+    GET  /boutiques/<boutique_id>/membres/  → lister les membres (admin)
+    POST /boutiques/<boutique_id>/membres/  → ajouter un membre (admin)
     """
     try:
         boutique = Boutique.objects.get(id=boutique_id)
@@ -835,13 +843,12 @@ def membres_boutique(request, boutique_id):
     if refus:
         return refus
 
+    if not _peut_gerer_membres(boutique, request.user):
+        return Response({"error": "Seul un administrateur de la boutique peut gérer les utilisateurs."}, status=403)
+
     if request.method == 'GET':
         membres = MembreBoutique.objects.filter(boutique=boutique, actif=True).select_related('utilisateur')
         return Response(MembreBoutiqueSerializer(membres, many=True).data)
-
-    # POST — seul propriétaire
-    if boutique.proprietaire != request.user:
-        return Response({"error": "Seul le propriétaire peut ajouter des membres."}, status=403)
 
     ok, msg = _verifier_limite_membres(boutique)
     if not ok:
@@ -886,9 +893,12 @@ def membres_boutique(request, boutique_id):
 def retirer_membre(request, boutique_id, membre_id):
     """DELETE /boutiques/<boutique_id>/membres/<membre_id>/"""
     try:
-        boutique = Boutique.objects.get(id=boutique_id, proprietaire=request.user)
+        boutique = Boutique.objects.get(id=boutique_id)
     except Boutique.DoesNotExist:
-        return Response({"error": "Boutique introuvable ou accès refusé."}, status=404)
+        return Response({"error": "Boutique introuvable."}, status=404)
+
+    if not _peut_gerer_membres(boutique, request.user):
+        return Response({"error": "Seul un administrateur de la boutique peut gérer les utilisateurs."}, status=403)
  
     try:
         membre = MembreBoutique.objects.get(id=membre_id, boutique=boutique)
@@ -1251,7 +1261,7 @@ def transactions_boutique(request, boutique_id):
         return refus
 
     if request.method == 'GET':
-        qs = Transaction.objects.filter(boutique=boutique).select_related('sim')
+        qs = Transaction.objects.filter(boutique=boutique).select_related('sim', 'effectuee_par')
 
         # Filtres
         type_tx   = request.query_params.get('type')
@@ -1340,7 +1350,7 @@ def detail_transaction(request, boutique_id, transaction_id):
     """
     try:
         boutique = Boutique.objects.get(id=boutique_id)
-        transaction = Transaction.objects.get(id=transaction_id, boutique=boutique)
+        transaction = Transaction.objects.select_related('sim', 'effectuee_par').get(id=transaction_id, boutique=boutique)
     except (Boutique.DoesNotExist, Transaction.DoesNotExist):
         return Response({"error": "Introuvable."}, status=404)
 

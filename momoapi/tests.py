@@ -43,6 +43,9 @@ class TransactionsTests(TestCase):
         r = self.post(type='Depense', operateur='Caisse', montant=5000, motif='Électricité')
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['motif'], 'Électricité')
+        self.assertEqual(r.data['effectuee_par_nom'], 'Jane Doe')
+        historique = self.client.get(self.url)
+        self.assertEqual(historique.data[0]['effectuee_par_nom'], 'Jane Doe')
         self.assertEqual(self.solde('Caisse'), Decimal('15000'))
         self.assertEqual(self.solde('MTN'), Decimal('50000'))
 
@@ -392,6 +395,52 @@ class SimsTests(TestCase):
         self.assertEqual(r.status_code, 200)
 
     def test_ancienne_app_mise_a_jour_solde_operateur(self):
+        url = f'{self.base}/soldes/mise-a-jour/'
+        self.assertEqual(self.client.patch(url, {'MTN': 7000, 'Caisse': 1}, format='json').status_code, 200)
+        self.assertEqual(Sim.objects.get(boutique=self.boutique).solde, Decimal('7000'))
+        self.ajouter_sim(nom='SIM 2')
+        self.assertEqual(self.client.patch(url, {'MTN': 1}, format='json').status_code, 400)
+
+
+class MembresBoutiquePermissionsTests(TestCase):
+    """La liste et l'ajout de membres sont réservés aux admins de la boutique."""
+
+    def setUp(self):
+        self.owner = Utilisateur.objects.create_user('owner@example.com', 'x', nom='Owner', prenom='Olive', is_verified=True)
+        self.admin = Utilisateur.objects.create_user('admin@example.com', 'x', nom='Admin', prenom='Ada', is_verified=True)
+        self.gerant = Utilisateur.objects.create_user('gerant@example.com', 'x', nom='Gerant', prenom='Guy', is_verified=True)
+        self.new_user = Utilisateur.objects.create_user('new@example.com', 'x', nom='New', prenom='Nina', is_verified=True)
+        self.basic = Pack.objects.create(cle='basic', nom='Basic', max_boutiques=1, max_utilisateurs=-1)
+        Abonnement.objects.create(
+            utilisateur=self.owner, pack=self.basic, statut='actif',
+            debut=timezone.localdate(), fin=timezone.localdate() + timedelta(days=365),
+        )
+        self.boutique = Boutique.objects.create(proprietaire=self.owner, nom='Cabine')
+        MembreBoutique.objects.create(boutique=self.boutique, utilisateur=self.owner, role='proprietaire')
+        MembreBoutique.objects.create(boutique=self.boutique, utilisateur=self.admin, role='admin')
+        MembreBoutique.objects.create(boutique=self.boutique, utilisateur=self.gerant, role='gerant')
+        self.url = f'/api/boutiques/{self.boutique.id}/membres/'
+        self.client = APIClient()
+
+    def test_admin_peut_lister_et_ajouter_un_membre(self):
+        self.client.force_authenticate(self.admin)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        response = self.client.post(self.url, {'identifiant': self.new_user.email, 'role': 'gerant'}, format='json')
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertTrue(MembreBoutique.objects.filter(boutique=self.boutique, utilisateur=self.new_user, actif=True).exists())
+
+    def test_gerant_ne_peut_pas_lister_ni_ajouter_un_membre(self):
+        self.client.force_authenticate(self.gerant)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
+        self.assertEqual(self.client.post(self.url, {'identifiant': self.new_user.email, 'role': 'gerant'}, format='json').status_code, 403)
+
+    def test_liste_boutiques_retourne_le_role_courant(self):
+        self.client.force_authenticate(self.admin)
+        response = self.client.get('/api/boutiques/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]['role_courant'], 'admin')
+
+    def obsolete_test_ancienne_app_mise_a_jour_solde_operateur(self):
         url = f'{self.base}/soldes/mise-a-jour/'
         # Aucune SIM MTN : une SIM est créée avec ce solde
         self.assertEqual(self.client.patch(url, {'MTN': 7000, 'Caisse': 1}, format='json').status_code, 200)
