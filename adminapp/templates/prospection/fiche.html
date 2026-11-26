@@ -1,80 +1,267 @@
 {% extends 'prospection/base.html' %}
 {% block title %}{% if instance %}Modifier la fiche{% else %}Nouvelle fiche{% endif %}{% endblock %}
+
+{% block extra_css %}
+  .wrap { padding-bottom:120px; }
+  .intro { display:flex; gap:14px; align-items:flex-start; }
+  .intro .ic { width:48px; height:48px; border-radius:14px; flex-shrink:0; color:#fff;
+               background:linear-gradient(135deg,var(--brand),var(--navy)); display:flex; align-items:center; justify-content:center;
+               box-shadow:0 8px 18px rgba(45,111,247,.25); }
+  .intro .ic svg.i { width:24px; height:24px; }
+
+  /* Étapes */
+  .steps { position:sticky; top:51px; z-index:10; margin:0 -16px 16px; padding:10px 16px;
+           background:rgba(244,246,250,.92); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+           display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .step { display:flex; flex-direction:column; gap:6px; font-size:11.5px; font-weight:500; color:var(--ink3);
+          text-decoration:none; min-width:0; }
+  .step .bar { height:4px; border-radius:4px; background:var(--line); transition:background .25s; }
+  .step span.t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .step.done .bar { background:var(--brand-100); } .step.done { color:var(--ink5); }
+  .step.on .bar { background:var(--brand); } .step.on { color:var(--brand); }
+
+  /* Sections */
+  .sec { scroll-margin-top:120px; }
+  .sec-h { display:flex; align-items:center; gap:12px; margin-bottom:6px; }
+  .sec-n { width:32px; height:32px; border-radius:10px; background:var(--brand-50); color:var(--brand);
+           font-weight:700; font-size:14px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .sec-h h2 { margin:0; font-size:17px; }
+  .sec-d { margin:0 0 6px 44px; color:var(--ink5); font-size:13px; }
+  .grid2 { display:grid; gap:0 14px; }
+  @media (min-width:560px) { .grid2 { grid-template-columns:1fr 1fr; } }
+  .stack > * + * { margin-top:8px; }
+  .num-input { position:relative; }
+  .num-input span { position:absolute; left:14px; top:50%; transform:translateY(-50%); color:var(--ink3);
+                    font-weight:700; font-size:14px; pointer-events:none; }
+  .num-input input { padding-left:36px; }
+
+  /* Choix (cases et boutons radio en pastilles) */
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { position:relative; }
+  .chip input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+  .chip span { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:10px 16px;
+               border:1.5px solid var(--line); border-radius:999px; font-size:14.5px; font-weight:500; color:var(--ink7);
+               background:#fff; cursor:pointer; user-select:none; transition:all .15s; }
+  .chip span::before { content:""; width:0; height:16px; transition:width .15s;
+    background:no-repeat center/16px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E"); }
+  .chip:hover span { border-color:#CBD2DE; }
+  .chip input:checked + span { background:var(--brand); border-color:var(--brand); color:#fff; box-shadow:0 4px 12px rgba(45,111,247,.25); }
+  .chip input:checked + span::before { width:16px; }
+  .chip input:focus-visible + span { box-shadow:0 0 0 4px rgba(45,111,247,.25); }
+  /* Réaction : une couleur par niveau d'intérêt */
+  .chip input[value=tres_interesse]:checked + span { background:var(--green); border-color:var(--green); box-shadow:0 4px 12px rgba(22,163,74,.25); }
+  .chip input[value=hesitant]:checked + span { background:var(--amber); border-color:var(--amber); box-shadow:0 4px 12px rgba(217,119,6,.25); }
+  .chip input[value=pas_interesse]:checked + span { background:var(--ink5); border-color:var(--ink5); box-shadow:none; }
+  .other { margin-top:10px; }
+
+  .note-admin { border-left:4px solid var(--brand); }
+
+  /* Barre d'enregistrement */
+  .savebar { position:fixed; left:0; right:0; bottom:0; z-index:15; background:rgba(255,255,255,.95);
+             backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-top:1px solid var(--line);
+             padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .savebar-in { max-width:760px; margin:0 auto; display:flex; align-items:center; gap:12px; }
+  .savebar .state { flex:1; font-size:13px; color:var(--ink5); line-height:1.3; }
+  .savebar .state b { color:var(--ink); }
+  .savebar .btn { flex-shrink:0; }
+  @media (max-width:420px) { .savebar .state { display:none; } .savebar .btn { width:100%; } }
+{% endblock %}
+
 {% block content %}
-<a href="{% url 'prospection:liste' %}" style="font-size:14px">← Mes visites</a>
-<h1>{% if instance %}{{ instance.nom_cabine }}{% else %}Fiche de diagnostic{% endif %}</h1>
-<p class="sub">Une fiche par cabine. Recueillez les informations avec respect et, si nécessaire, avec l'accord du gérant.</p>
+<a href="{% url 'prospection:liste' %}" class="back"><svg class="i"><use href="#ic-back"/></svg>Mes visites</a>
 
-{% if form.non_field_errors %}<div class="msg msg-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-{% if form.errors %}<div class="msg msg-error">Vérifiez les champs signalés en rouge.</div>{% endif %}
+<div class="intro" style="margin:12px 0 18px">
+  <div class="ic"><svg class="i"><use href="#ic-store"/></svg></div>
+  <div>
+    <h1 style="margin-top:0">{% if instance %}{{ instance.nom_cabine }}{% else %}Fiche de diagnostic{% endif %}</h1>
+    <p class="sub" style="margin:0">Une fiche par cabine. Recueillez les informations avec respect et, si nécessaire, avec l'accord du gérant.</p>
+  </div>
+</div>
 
-{% if instance and instance.note_admin %}
-<div class="msg" style="background:#EEF4FF;color:#1C3A7A"><strong>Note de l'administration :</strong> {{ instance.note_admin|linebreaksbr }}</div>
+{% if form.errors %}
+<div class="msg msg-error" role="alert"><svg class="i"><use href="#ic-alert"/></svg>
+  <span>Certains champs sont à corriger, ils sont signalés en rouge.{% if form.non_field_errors %} {{ form.non_field_errors|join:" " }}{% endif %}</span></div>
 {% endif %}
 
-<form method="post" novalidate>
+{% if instance and instance.note_admin %}
+<div class="card note-admin">
+  <div style="display:flex;gap:10px;align-items:center;font-weight:700;color:var(--navy);margin-bottom:6px">
+    <svg class="i"><use href="#ic-chat"/></svg>Note de l'administration
+  </div>
+  <div style="font-size:14.5px;color:var(--ink7)">{{ instance.note_admin|linebreaksbr }}</div>
+</div>
+{% endif %}
+
+<nav class="steps" aria-label="Étapes de la fiche">
+  <a class="step on" href="#s1"><div class="bar"></div><span class="t">1. Cabine</span></a>
+  <a class="step" href="#s2"><div class="bar"></div><span class="t">2. Fonctionnement</span></a>
+  <a class="step" href="#s3"><div class="bar"></div><span class="t">3. Présentation</span></a>
+  <a class="step" href="#s4"><div class="bar"></div><span class="t">4. Suite</span></a>
+</nav>
+
+<form method="post" novalidate id="fiche">
   {% csrf_token %}
 
-  <div class="card">
-    <h2>La cabine</h2>
-    <label class="l" for="id_nom_cabine">Nom de la cabine / établissement <span class="req">*</span></label>
-    {{ form.nom_cabine }}{% for e in form.nom_cabine.errors %}<div class="err">{{ e }}</div>{% endfor %}
-    <label class="l" for="id_nom_contact">Nom du contact (facultatif)</label>
-    {{ form.nom_contact }}
-    <label class="l" for="id_telephone_contact">Téléphone du contact (facultatif)</label>
-    <input type="tel" name="telephone_contact" id="id_telephone_contact" inputmode="tel" value="{{ form.telephone_contact.value|default:'' }}">
-    <label class="l" for="id_quartier_ville">Quartier / ville <span class="req">*</span></label>
-    {{ form.quartier_ville }}{% for e in form.quartier_ville.errors %}<div class="err">{{ e }}</div>{% endfor %}
-    <label class="l" for="id_date_visite">Date et heure de visite <span class="req">*</span></label>
-    {{ form.date_visite }}{% for e in form.date_visite.errors %}<div class="err">{{ e }}</div>{% endfor %}
-  </div>
+  <section class="card sec" id="s1">
+    <div class="sec-h"><div class="sec-n">1</div><h2>La cabine</h2></div>
+    <p class="sec-d">Qui avez-vous rencontré, et où ?</p>
 
-  <div class="card">
-    <h2>Fonctionnement actuel</h2>
+    <div class="field {% if form.nom_cabine.errors %}has-err{% endif %}">
+      <label class="l" for="id_nom_cabine">Nom de la cabine / établissement <span class="req">*</span></label>
+      <input type="text" name="nom_cabine" id="id_nom_cabine" maxlength="200" required placeholder="Ex. : Cabine Espoir"
+             value="{{ form.nom_cabine.value|default:'' }}">
+      {% for e in form.nom_cabine.errors %}<div class="err"><svg class="i"><use href="#ic-alert"/></svg>{{ e }}</div>{% endfor %}
+    </div>
+    <div class="grid2">
+      <div class="field">
+        <label class="l" for="id_nom_contact">Nom du contact <span class="opt">(facultatif)</span></label>
+        <input type="text" name="nom_contact" id="id_nom_contact" maxlength="200" autocomplete="off" value="{{ form.nom_contact.value|default:'' }}">
+      </div>
+      <div class="field">
+        <label class="l" for="id_telephone_contact">Téléphone <span class="opt">(facultatif)</span></label>
+        <input type="tel" name="telephone_contact" id="id_telephone_contact" maxlength="30" inputmode="tel" placeholder="01 97 00 00 00"
+               value="{{ form.telephone_contact.value|default:'' }}">
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="field {% if form.quartier_ville.errors %}has-err{% endif %}">
+        <label class="l" for="id_quartier_ville">Quartier / ville <span class="req">*</span></label>
+        <input type="text" name="quartier_ville" id="id_quartier_ville" maxlength="200" required placeholder="Ex. : Akpakpa, Cotonou"
+               value="{{ form.quartier_ville.value|default:'' }}">
+        {% for e in form.quartier_ville.errors %}<div class="err"><svg class="i"><use href="#ic-alert"/></svg>{{ e }}</div>{% endfor %}
+      </div>
+      <div class="field {% if form.date_visite.errors %}has-err{% endif %}">
+        <label class="l" for="id_date_visite">Date et heure de visite <span class="req">*</span></label>
+        {{ form.date_visite }}
+        {% for e in form.date_visite.errors %}<div class="err"><svg class="i"><use href="#ic-alert"/></svg>{{ e }}</div>{% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="card sec" id="s2">
+    <div class="sec-h"><div class="sec-n">2</div><h2>Fonctionnement actuel</h2></div>
+    <p class="sec-d">Plusieurs réponses possibles.</p>
+
     <label class="l">Gestion actuelle</label>
     <div class="chips">{% for c in form.gestion_actuelle %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
-    <input type="text" name="gestion_autre" placeholder="Autre : préciser" value="{{ form.gestion_autre.value|default:'' }}" style="margin-top:10px">
+    <input class="other" type="text" name="gestion_autre" maxlength="200" placeholder="Autre méthode : préciser" value="{{ form.gestion_autre.value|default:'' }}">
 
     <label class="l">Opérateurs utilisés</label>
     <div class="chips">{% for c in form.operateurs %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
-    <input type="text" name="operateur_autre" placeholder="Autre opérateur : préciser" value="{{ form.operateur_autre.value|default:'' }}" style="margin-top:10px">
+    <input class="other" type="text" name="operateur_autre" maxlength="200" placeholder="Autre opérateur : préciser" value="{{ form.operateur_autre.value|default:'' }}">
 
     <label class="l">Organisation</label>
     <div class="chips">{% for c in form.organisation %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
 
     <label class="l">Principales difficultés</label>
-    <input type="text" name="difficulte_1" placeholder="1." value="{{ form.difficulte_1.value|default:'' }}">
-    <input type="text" name="difficulte_2" placeholder="2." value="{{ form.difficulte_2.value|default:'' }}" style="margin-top:8px">
-    <input type="text" name="difficulte_3" placeholder="3." value="{{ form.difficulte_3.value|default:'' }}" style="margin-top:8px">
-  </div>
+    <div class="stack">
+      <div class="num-input"><span>1</span><input type="text" name="difficulte_1" maxlength="300" placeholder="Ex. : erreurs dans le calcul des commissions" value="{{ form.difficulte_1.value|default:'' }}"></div>
+      <div class="num-input"><span>2</span><input type="text" name="difficulte_2" maxlength="300" value="{{ form.difficulte_2.value|default:'' }}"></div>
+      <div class="num-input"><span>3</span><input type="text" name="difficulte_3" maxlength="300" value="{{ form.difficulte_3.value|default:'' }}"></div>
+    </div>
+  </section>
 
-  <div class="card">
-    <h2>Présentation de MomoTrans</h2>
+  <section class="card sec" id="s3">
+    <div class="sec-h"><div class="sec-n">3</div><h2>Présentation de MomoTrans</h2></div>
+    <p class="sec-d">Ce que vous avez montré et comment le gérant a réagi.</p>
+
     <label class="l" for="id_fonction_presentee">Fonction MomoTrans présentée</label>
-    {{ form.fonction_presentee }}
+    <input type="text" name="fonction_presentee" id="id_fonction_presentee" maxlength="300" placeholder="Ex. : rapport journalier, suivi des soldes"
+           value="{{ form.fonction_presentee.value|default:'' }}">
 
     <label class="l">Réaction / intérêt</label>
     <div class="chips">{% for c in form.reaction %}{% if c.data.value %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endif %}{% endfor %}</div>
 
     <label class="l" for="id_objection">Objection principale</label>
-    {{ form.objection }}
-  </div>
+    <input type="text" name="objection" id="id_objection" maxlength="300" placeholder="Ex. : « je n'ai pas le temps », « trop cher »"
+           value="{{ form.objection.value|default:'' }}">
+  </section>
 
-  <div class="card">
-    <h2>Suite à donner</h2>
+  <section class="card sec" id="s4">
+    <div class="sec-h"><div class="sec-n">4</div><h2>Suite à donner</h2></div>
+    <p class="sec-d">La date de suivi apparaît dans vos relances.</p>
+
     <label class="l">Prochaine action convenue</label>
     <div class="chips">{% for c in form.prochaine_action %}{% if c.data.value %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endif %}{% endfor %}</div>
-    <input type="text" name="prochaine_action_autre" placeholder="Autre / précisions" value="{{ form.prochaine_action_autre.value|default:'' }}" style="margin-top:10px">
+    <input class="other" type="text" name="prochaine_action_autre" maxlength="200" placeholder="Précisions (ex. : rappeler après 18 h)"
+           value="{{ form.prochaine_action_autre.value|default:'' }}">
 
-    <label class="l" for="id_date_suivi">Date de suivi</label>
-    {{ form.date_suivi }}{% for e in form.date_suivi.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    <div class="field {% if form.date_suivi.errors %}has-err{% endif %}">
+      <label class="l" for="id_date_suivi">Date de suivi</label>
+      {{ form.date_suivi }}
+      {% for e in form.date_suivi.errors %}<div class="err"><svg class="i"><use href="#ic-alert"/></svg>{{ e }}</div>{% endfor %}
+    </div>
 
     <label class="l" for="id_notes">Notes complémentaires</label>
-    {{ form.notes }}
-  </div>
+    <textarea name="notes" id="id_notes" placeholder="Tout ce qui peut aider pour la relance…">{{ form.notes.value|default:'' }}</textarea>
+  </section>
 
-  <div class="sticky-actions">
-    <button type="submit" class="btn btn-p btn-block">Enregistrer la fiche</button>
+  <div class="savebar">
+    <div class="savebar-in">
+      <div class="state" id="save-state">
+        {% if instance %}<b>Modification</b><br>Dernière mise à jour le {{ instance.mis_a_jour|date:"d/m/Y à H:i" }}
+        {% else %}<b>Nouvelle fiche</b><br>Les champs marqués <span class="req">*</span> sont obligatoires{% endif %}
+      </div>
+      <button type="submit" class="btn btn-p" id="save-btn">
+        <svg class="i"><use href="#ic-save"/></svg>{% if instance %}Mettre à jour{% else %}Enregistrer la fiche{% endif %}
+      </button>
+    </div>
   </div>
 </form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    // Un bouton radio déjà coché se décoche quand on le touche à nouveau.
+    document.querySelectorAll('.chip input[type=radio]').forEach(function (r) {
+      r.addEventListener('pointerdown', function () { r.dataset.was = r.checked ? '1' : ''; });
+      r.addEventListener('click', function () {
+        if (r.dataset.was === '1') { r.checked = false; r.dataset.was = ''; }
+      });
+    });
+
+    // Étape en cours mise en évidence selon la section affichée.
+    var steps = Array.prototype.slice.call(document.querySelectorAll('.step'));
+    var secs = steps.map(function (s) { return document.querySelector(s.getAttribute('href')); });
+    function activer(i) {
+      steps.forEach(function (s, j) { s.classList.toggle('on', j === i); s.classList.toggle('done', j < i); });
+    }
+    function surScroll() {
+      var i = 0;
+      secs.forEach(function (sec, j) { if (sec.getBoundingClientRect().top < window.innerHeight * 0.45) i = j; });
+      if (window.innerHeight + window.scrollY >= document.body.scrollHeight - 4) i = secs.length - 1;
+      activer(i);
+    }
+    window.addEventListener('scroll', surScroll, { passive: true });
+    surScroll();
+
+    // Les champs obligatoires vides : on affiche l'erreur sans recharger la page.
+    var form = document.getElementById('fiche'), btn = document.getElementById('save-btn');
+    form.addEventListener('submit', function (e) {
+      var manquant = null;
+      form.querySelectorAll('input[required]').forEach(function (inp) {
+        var f = inp.closest('.field');
+        var vide = !inp.value.trim();
+        if (f) f.classList.toggle('has-err', vide);
+        if (vide && !manquant) manquant = inp;
+      });
+      if (manquant) {
+        e.preventDefault();
+        manquant.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(function () { manquant.focus({ preventScroll: true }); }, 350);
+        return;
+      }
+      btn.disabled = true;
+      btn.style.opacity = '.7';
+      btn.lastChild.textContent = 'Enregistrement…';
+    });
+    form.querySelectorAll('input[required]').forEach(function (inp) {
+      inp.addEventListener('input', function () {
+        var f = inp.closest('.field');
+        if (f && inp.value.trim()) f.classList.remove('has-err');
+      });
+    });
+  })();
+</script>
 {% endblock %}

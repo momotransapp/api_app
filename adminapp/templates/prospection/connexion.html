@@ -1,15 +1,104 @@
 {% extends 'prospection/base.html' %}
+{% load static %}
 {% block title %}Connexion{% endblock %}
-{% block content %}
-<h1>Espace commercial</h1>
-<p class="sub">Connectez-vous avec votre compte MomoTrans pour remplir les fiches de visite.</p>
-<form method="post" class="card">
+{% block body_class %}auth{% endblock %}
+
+{% block extra_css %}
+  body.auth { min-height:100vh; min-height:100dvh; display:flex; flex-direction:column; background:var(--bg); }
+  .hero { position:relative; overflow:hidden; color:#fff; text-align:center;
+          background:linear-gradient(155deg, #3B7BFF 0%, var(--brand) 40%, var(--navy) 100%);
+          padding:calc(36px + env(safe-area-inset-top)) 20px 96px; }
+  .hero::before, .hero::after { content:""; position:absolute; border-radius:50%; background:rgba(255,255,255,.08); }
+  .hero::before { width:280px; height:280px; top:-120px; right:-80px; }
+  .hero::after { width:200px; height:200px; bottom:-90px; left:-60px; background:rgba(255,255,255,.06); }
+  .hero img { height:40px; position:relative; }
+  .hero .pill { display:inline-flex; align-items:center; gap:6px; margin-top:22px; padding:6px 12px; border-radius:999px;
+                background:rgba(255,255,255,.16); font-size:12.5px; font-weight:500; letter-spacing:.02em; position:relative; }
+  .hero h1 { font-size:28px; margin:12px 0 8px; position:relative; }
+  .hero p { margin:0 auto; max-width:340px; color:rgba(255,255,255,.82); font-size:15px; position:relative; }
+  .auth-card { position:relative; z-index:2; width:calc(100% - 32px); max-width:420px; margin:-64px auto 0;
+               background:#fff; border-radius:24px; padding:26px 22px 24px;
+               box-shadow:0 2px 4px rgba(15,17,21,.04), 0 24px 48px rgba(28,58,122,.16); }
+  .auth-card h2 { margin:0 0 4px; font-size:19px; }
+  .auth-card .lead { margin:0 0 20px; color:var(--ink5); font-size:14px; }
+  .pwd-toggle { position:absolute; right:6px; top:50%; transform:translateY(-50%); width:40px; height:40px;
+                border:0; background:none; color:var(--ink3); border-radius:10px; cursor:pointer;
+                display:flex; align-items:center; justify-content:center; }
+  .pwd-toggle:hover { color:var(--brand); background:var(--brand-50); }
+  .input-icon.pwd input { padding-right:50px; }
+  .perks { max-width:420px; margin:22px auto 0; padding:0 20px; display:grid; gap:10px; }
+  .perk { display:flex; align-items:center; gap:12px; font-size:14px; color:var(--ink7); }
+  .perk span.ic { width:34px; height:34px; border-radius:10px; background:var(--brand-50); color:var(--brand);
+                  display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .perk span.ic svg.i { width:18px; height:18px; }
+  .foot { margin-top:auto; padding:28px 20px calc(20px + env(safe-area-inset-bottom)); text-align:center;
+          font-size:13px; color:var(--ink5); }
+{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block main %}
+<section class="hero">
+  <img src="{% static 'logo-momotrans-blanc.png' %}" alt="MomoTrans">
+  <div><span class="pill"><svg class="i" style="width:15px;height:15px"><use href="#ic-store"/></svg> Espace commercial</span></div>
+  <h1>Bon retour sur le terrain</h1>
+  <p>Enregistrez chaque cabine visitée et suivez vos relances.</p>
+</section>
+
+<form method="post" class="auth-card" novalidate>
   {% csrf_token %}
-  {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
-  <label class="l" for="email">Email</label>
-  <input type="email" id="email" name="email" autocomplete="username" required value="{{ request.POST.email }}">
+  <h2>Connexion</h2>
+  <p class="lead">Utilisez votre compte MomoTrans.</p>
+
+  {% if error %}
+  <div class="msg msg-error" role="alert"><svg class="i"><use href="#ic-alert"/></svg><span>{{ error }}</span></div>
+  {% endif %}
+
+  <label class="l first" for="email">Adresse email</label>
+  <div class="input-icon">
+    <input type="email" id="email" name="email" autocomplete="username" inputmode="email" required
+           placeholder="vous@exemple.com" value="{{ request.POST.email }}" {% if not request.POST.email %}autofocus{% endif %}>
+    <svg class="i"><use href="#ic-mail"/></svg>
+  </div>
+
   <label class="l" for="password">Mot de passe</label>
-  <input type="password" id="password" name="password" autocomplete="current-password" required>
-  <div style="margin-top:20px"><button class="btn btn-p btn-block" type="submit">Se connecter</button></div>
+  <div class="input-icon pwd">
+    <input type="password" id="password" name="password" autocomplete="current-password" required placeholder="••••••••"
+           {% if request.POST.email %}autofocus{% endif %}>
+    <svg class="i"><use href="#ic-lock"/></svg>
+    <button type="button" class="pwd-toggle" id="pwd-toggle" aria-label="Afficher le mot de passe">
+      <svg class="i"><use href="#ic-eye"/></svg>
+    </button>
+  </div>
+
+  <button class="btn btn-p btn-block" type="submit" style="margin-top:24px">
+    Se connecter <svg class="i"><use href="#ic-arrow"/></svg>
+  </button>
 </form>
+
+<div class="perks">
+  <div class="perk"><span class="ic"><svg class="i"><use href="#ic-store"/></svg></span>Une fiche par cabine, remplie en 2 minutes</div>
+  <div class="perk"><span class="ic"><svg class="i"><use href="#ic-calendar"/></svg></span>Vos relances du jour mises en évidence</div>
+  <div class="perk"><span class="ic"><svg class="i"><use href="#ic-chat"/></svg></span>Les retours de l'administration sur chaque fiche</div>
+</div>
+
+<footer class="foot">
+  Pas encore d'accès ? Demandez à l'administrateur de l'activer sur votre compte.<br>
+  <a href="/">momotrans.com</a>
+</footer>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    var btn = document.getElementById('pwd-toggle'), input = document.getElementById('password');
+    btn.addEventListener('click', function () {
+      var visible = input.type === 'text';
+      input.type = visible ? 'password' : 'text';
+      btn.querySelector('use').setAttribute('href', visible ? '#ic-eye' : '#ic-eye-off');
+      btn.setAttribute('aria-label', visible ? 'Afficher le mot de passe' : 'Masquer le mot de passe');
+      input.focus();
+    });
+  })();
+</script>
 {% endblock %}
