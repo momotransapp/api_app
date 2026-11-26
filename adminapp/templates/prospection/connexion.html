@@ -1,0 +1,15 @@
+{% extends 'prospection/base.html' %}
+{% block title %}Connexion{% endblock %}
+{% block content %}
+<h1>Espace commercial</h1>
+<p class="sub">Connectez-vous avec votre compte MomoTrans pour remplir les fiches de visite.</p>
+<form method="post" class="card">
+  {% csrf_token %}
+  {% if error %}<div class="msg msg-error">{{ error }}</div>{% endif %}
+  <label class="l" for="email">Email</label>
+  <input type="email" id="email" name="email" autocomplete="username" required value="{{ request.POST.email }}">
+  <label class="l" for="password">Mot de passe</label>
+  <input type="password" id="password" name="password" autocomplete="current-password" required>
+  <div style="margin-top:20px"><button class="btn btn-p btn-block" type="submit">Se connecter</button></div>
+</form>
+{% endblock %}

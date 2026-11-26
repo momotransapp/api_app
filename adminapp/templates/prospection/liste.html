@@ -1,0 +1,32 @@
+{% extends 'prospection/base.html' %}
+{% block title %}Mes visites{% endblock %}
+{% block content %}
+<h1>Mes visites</h1>
+<p class="sub">{{ fiches|length }} fiche{{ fiches|length|pluralize }} · {{ cette_semaine }} cette semaine
+  {% if a_relancer %} · <strong style="color:var(--amber)">{{ a_relancer }} à relancer</strong>{% endif %}</p>
+
+<a href="{% url 'prospection:nouvelle' %}" class="btn btn-p btn-block" style="margin-bottom:18px">+ Nouvelle fiche de visite</a>
+
+{% for f in fiches %}
+<a href="{% url 'prospection:modifier' f.id %}" class="card" style="display:block;color:inherit">
+  <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+    <div>
+      <div style="font-weight:700">{{ f.nom_cabine }}</div>
+      <div style="font-size:13px;color:var(--ink5)">{{ f.quartier_ville }} · {{ f.date_visite|date:"d/m/Y H:i" }}</div>
+    </div>
+    {% if f.reaction %}
+    <span class="badge {% if f.reaction == 'tres_interesse' %}b-green{% elif f.reaction == 'interesse' %}b-blue{% elif f.reaction == 'hesitant' %}b-amber{% else %}b-gray{% endif %}">{{ f.get_reaction_display }}</span>
+    {% endif %}
+  </div>
+  <div style="font-size:13px;margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+    {% if f.statut == 'converti' %}<span class="badge b-green">Converti</span>
+    {% elif f.statut == 'perdu' %}<span class="badge b-gray">Perdu</span>
+    {% elif f.suivi_en_retard %}<span class="badge b-red">Relance en retard · {{ f.date_suivi|date:"d/m" }}</span>
+    {% elif f.date_suivi %}<span class="badge b-amber">Suivi le {{ f.date_suivi|date:"d/m/Y" }}</span>{% endif %}
+    {% if f.prochaine_action %}<span class="badge b-gray">{{ f.get_prochaine_action_display }}</span>{% endif %}
+  </div>
+</a>
+{% empty %}
+<div class="card" style="text-align:center;color:var(--ink5)">Aucune fiche pour l'instant. Après chaque visite de cabine, remplissez une fiche.</div>
+{% endfor %}
+{% endblock %}

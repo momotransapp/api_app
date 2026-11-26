@@ -1019,6 +1019,16 @@ input[type="date"]:focus { border-color: var(--accent); }
     </div>
 
     <div class="nav-section">
+      <div class="nav-label">Commercial</div>
+      <a href="{% url 'dashboard:prospection' %}" class="nav-item {% if page == 'prospection' %}active{% endif %}">
+        <span class="nav-icon">📋</span> Prospection
+        {% if relances_en_retard > 0 %}
+        <span class="nav-badge">{{ relances_en_retard }}</span>
+        {% endif %}
+      </a>
+    </div>
+
+    <div class="nav-section">
       <div class="nav-label">Support</div>
       <a href="{% url 'dashboard:avis' %}" class="nav-item {% if page == 'avis' %}active{% endif %}">
         <span class="nav-icon">💬</span> Avis

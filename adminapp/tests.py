@@ -75,3 +75,73 @@ class DashboardSimsTests(TestCase):
         self.assertContains(r, 'Basic')
         self.assertEqual(self.client.get(reverse('dashboard:utilisateur_detail', args=[self.admin.id])).status_code, 200)
         self.assertEqual(self.client.get(reverse('dashboard:abonnements')).status_code, 200)
+
+
+class ProspectionTests(TestCase):
+    """Fiche de visite remplie par un commercial et suivie dans le dashboard."""
+
+    def setUp(self):
+        from datetime import date, timedelta
+        self.hier = date.today() - timedelta(days=1)
+        self.admin = Utilisateur.objects.create_superuser('admin@example.com', 'x', nom='A', prenom='A')
+        self.commercial = Utilisateur.objects.create_user(
+            email='com@example.com', password='Passe!123', nom='Dossou', prenom='Ali', is_commercial=True)
+        self.client_simple = Utilisateur.objects.create_user(
+            email='user@example.com', password='Passe!123', nom='U', prenom='U')
+
+    def _fiche(self, **extra):
+        data = {
+            'nom_cabine': 'Cabine Espoir', 'quartier_ville': 'Akpakpa, Cotonou',
+            'date_visite': '2026-11-20T10:30', 'gestion_actuelle': ['cahier', 'memoire'],
+            'operateurs': ['MTN', 'Moov'], 'organisation': ['agents'], 'difficulte_1': 'Erreurs de calcul',
+            'reaction': 'tres_interesse', 'prochaine_action': 'demonstration',
+            'date_suivi': self.hier.isoformat(), 'telephone_contact': '97000000',
+        }
+        data.update(extra)
+        return data
+
+    def test_acces_reserve_aux_commerciaux(self):
+        r = self.client.post(reverse('prospection:connexion'), {'email': 'user@example.com', 'password': 'Passe!123'})
+        self.assertContains(r, "accès commercial")
+        self.assertEqual(self.client.get(reverse('prospection:liste')).status_code, 302)
+
+    def test_commercial_cree_une_fiche_suivie_par_l_admin(self):
+        from momoapi.models import FicheProspection
+        r = self.client.post(reverse('prospection:connexion'), {'email': 'com@example.com', 'password': 'Passe!123'})
+        self.assertRedirects(r, reverse('prospection:liste'))
+        self.assertContains(self.client.get(reverse('prospection:nouvelle')), 'Fiche de diagnostic')
+        r = self.client.post(reverse('prospection:nouvelle'), self._fiche())
+        self.assertRedirects(r, reverse('prospection:liste'))
+        f = FicheProspection.objects.get()
+        self.assertEqual((f.commercial, f.gestion_actuelle, f.operateurs), (self.commercial, 'cahier,memoire', 'MTN,Moov'))
+        self.assertTrue(f.suivi_en_retard)
+        # Modification : les cases déjà cochées sont pré-remplies
+        r = self.client.get(reverse('prospection:modifier', args=[f.id]))
+        self.assertContains(r, 'value="memoire"')
+        self.assertContains(r, 'checked')
+
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse('dashboard:prospection'))
+        self.assertContains(r, 'Cabine Espoir')
+        self.assertContains(r, 'En retard')
+        r = self.client.post(reverse('dashboard:prospection_detail', args=[f.id]),
+                             {'action': 'suivi', 'statut': 'converti', 'note_admin': 'Inscrit le 22/11'})
+        f.refresh_from_db()
+        self.assertEqual(f.statut, 'converti')
+        csv = self.client.get(reverse('dashboard:prospection') + '?export=csv').content.decode('utf-8')
+        self.assertIn('Cabine Espoir', csv)
+        self.assertIn('Cahier, Mémoire / calcul manuel', csv)
+
+    def test_un_commercial_ne_voit_pas_les_fiches_des_autres(self):
+        from momoapi.models import FicheProspection
+        autre = Utilisateur.objects.create_user(email='c2@example.com', password='x', nom='B', prenom='B', is_commercial=True)
+        f = FicheProspection.objects.create(commercial=autre, nom_cabine='Cabine B', quartier_ville='Calavi')
+        self.client.force_login(self.commercial)
+        self.assertEqual(self.client.get(reverse('prospection:modifier', args=[f.id])).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('prospection:liste')), 'Cabine B')
+
+    def test_admin_donne_l_acces_commercial(self):
+        self.client.force_login(self.admin)
+        self.client.post(reverse('dashboard:utilisateur_detail', args=[self.client_simple.id]), {'action': 'toggle_commercial'})
+        self.client_simple.refresh_from_db()
+        self.assertTrue(self.client_simple.is_commercial)

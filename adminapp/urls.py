@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views
+from . import prospection, views
 
 app_name = 'dashboard'
 
@@ -18,4 +18,6 @@ urlpatterns = [
     path('avis/',                                   views.avis_view,            name='avis'),
     path('demandes-suppression/',                   views.demandes_suppression_view, name='demandes_suppression'),
     path('packs/',                                  views.packs_view,           name='packs'),
+    path('prospection/',                            prospection.dashboard_liste,  name='prospection'),
+    path('prospection/<uuid:fiche_id>/',            prospection.dashboard_detail, name='prospection_detail'),
 ]

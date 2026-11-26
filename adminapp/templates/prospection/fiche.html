@@ -1,0 +1,80 @@
+{% extends 'prospection/base.html' %}
+{% block title %}{% if instance %}Modifier la fiche{% else %}Nouvelle fiche{% endif %}{% endblock %}
+{% block content %}
+<a href="{% url 'prospection:liste' %}" style="font-size:14px">← Mes visites</a>
+<h1>{% if instance %}{{ instance.nom_cabine }}{% else %}Fiche de diagnostic{% endif %}</h1>
+<p class="sub">Une fiche par cabine. Recueillez les informations avec respect et, si nécessaire, avec l'accord du gérant.</p>
+
+{% if form.non_field_errors %}<div class="msg msg-error">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% if form.errors %}<div class="msg msg-error">Vérifiez les champs signalés en rouge.</div>{% endif %}
+
+{% if instance and instance.note_admin %}
+<div class="msg" style="background:#EEF4FF;color:#1C3A7A"><strong>Note de l'administration :</strong> {{ instance.note_admin|linebreaksbr }}</div>
+{% endif %}
+
+<form method="post" novalidate>
+  {% csrf_token %}
+
+  <div class="card">
+    <h2>La cabine</h2>
+    <label class="l" for="id_nom_cabine">Nom de la cabine / établissement <span class="req">*</span></label>
+    {{ form.nom_cabine }}{% for e in form.nom_cabine.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    <label class="l" for="id_nom_contact">Nom du contact (facultatif)</label>
+    {{ form.nom_contact }}
+    <label class="l" for="id_telephone_contact">Téléphone du contact (facultatif)</label>
+    <input type="tel" name="telephone_contact" id="id_telephone_contact" inputmode="tel" value="{{ form.telephone_contact.value|default:'' }}">
+    <label class="l" for="id_quartier_ville">Quartier / ville <span class="req">*</span></label>
+    {{ form.quartier_ville }}{% for e in form.quartier_ville.errors %}<div class="err">{{ e }}</div>{% endfor %}
+    <label class="l" for="id_date_visite">Date et heure de visite <span class="req">*</span></label>
+    {{ form.date_visite }}{% for e in form.date_visite.errors %}<div class="err">{{ e }}</div>{% endfor %}
+  </div>
+
+  <div class="card">
+    <h2>Fonctionnement actuel</h2>
+    <label class="l">Gestion actuelle</label>
+    <div class="chips">{% for c in form.gestion_actuelle %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+    <input type="text" name="gestion_autre" placeholder="Autre : préciser" value="{{ form.gestion_autre.value|default:'' }}" style="margin-top:10px">
+
+    <label class="l">Opérateurs utilisés</label>
+    <div class="chips">{% for c in form.operateurs %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+    <input type="text" name="operateur_autre" placeholder="Autre opérateur : préciser" value="{{ form.operateur_autre.value|default:'' }}" style="margin-top:10px">
+
+    <label class="l">Organisation</label>
+    <div class="chips">{% for c in form.organisation %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endfor %}</div>
+
+    <label class="l">Principales difficultés</label>
+    <input type="text" name="difficulte_1" placeholder="1." value="{{ form.difficulte_1.value|default:'' }}">
+    <input type="text" name="difficulte_2" placeholder="2." value="{{ form.difficulte_2.value|default:'' }}" style="margin-top:8px">
+    <input type="text" name="difficulte_3" placeholder="3." value="{{ form.difficulte_3.value|default:'' }}" style="margin-top:8px">
+  </div>
+
+  <div class="card">
+    <h2>Présentation de MomoTrans</h2>
+    <label class="l" for="id_fonction_presentee">Fonction MomoTrans présentée</label>
+    {{ form.fonction_presentee }}
+
+    <label class="l">Réaction / intérêt</label>
+    <div class="chips">{% for c in form.reaction %}{% if c.data.value %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endif %}{% endfor %}</div>
+
+    <label class="l" for="id_objection">Objection principale</label>
+    {{ form.objection }}
+  </div>
+
+  <div class="card">
+    <h2>Suite à donner</h2>
+    <label class="l">Prochaine action convenue</label>
+    <div class="chips">{% for c in form.prochaine_action %}{% if c.data.value %}<label class="chip">{{ c.tag }}<span>{{ c.choice_label }}</span></label>{% endif %}{% endfor %}</div>
+    <input type="text" name="prochaine_action_autre" placeholder="Autre / précisions" value="{{ form.prochaine_action_autre.value|default:'' }}" style="margin-top:10px">
+
+    <label class="l" for="id_date_suivi">Date de suivi</label>
+    {{ form.date_suivi }}{% for e in form.date_suivi.errors %}<div class="err">{{ e }}</div>{% endfor %}
+
+    <label class="l" for="id_notes">Notes complémentaires</label>
+    {{ form.notes }}
+  </div>
+
+  <div class="sticky-actions">
+    <button type="submit" class="btn btn-p btn-block">Enregistrer la fiche</button>
+  </div>
+</form>
+{% endblock %}

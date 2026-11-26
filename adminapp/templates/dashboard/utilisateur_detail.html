@@ -11,7 +11,7 @@
     <a href="{% url 'dashboard:utilisateurs' %}" class="btn btn-ghost btn-sm">← Retour</a>
     <div>
       <div class="page-heading">{{ u.prenom }} {{ u.nom }}</div>
-      <div class="page-sub">{{ u.email }}</div>
+      <div class="page-sub">{{ u.email }}{% if u.is_commercial %} · <span class="badge badge-purple">Commercial</span>{% endif %}</div>
     </div>
   </div>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -27,6 +27,13 @@
       <input type="hidden" name="action" value="toggle_verified">
       <button type="submit" class="btn btn-ghost btn-sm">
         {% if u.is_verified %}Dé-vérifier{% else %}Vérifier{% endif %}
+      </button>
+    </form>
+    <form method="post" style="display:inline">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="toggle_commercial">
+      <button type="submit" class="btn btn-ghost btn-sm" title="Accès à la fiche de prospection sur /prospection/">
+        {% if u.is_commercial %}Retirer l'accès commercial{% else %}Donner l'accès commercial{% endif %}
       </button>
     </form>
     {% if not u.is_superuser %}

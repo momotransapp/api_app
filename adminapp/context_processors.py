@@ -4,8 +4,11 @@ def dashboard_badges(request):
     if not (request.user.is_authenticated and request.user.is_staff):
         return {}
 
-    from momoapi.models import Avis, DemandeSuppressionCompte
+    from django.utils import timezone
+    from momoapi.models import Avis, DemandeSuppressionCompte, FicheProspection
     return {
+        'relances_en_retard': FicheProspection.objects.filter(
+            statut='a_suivre', date_suivi__lt=timezone.localdate()).count(),
         'avis_non_lus': Avis.objects.filter(lu=False).count(),
         'demandes_suppression_en_attente': DemandeSuppressionCompte.objects.filter(statut='en_attente').count(),
     }

@@ -1,0 +1,60 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}{{ f.nom_cabine }}{% endblock %}
+{% block header_title %}Fiche de visite{% endblock %}
+{% block breadcrumb %}Commercial › Prospection › {{ f.nom_cabine }}{% endblock %}
+
+{% block content %}
+
+<div class="page-top" style="display:flex;flex-wrap:wrap;align-items:center;gap:16px">
+  <a href="{% url 'dashboard:prospection' %}" class="btn btn-ghost btn-sm">← Retour</a>
+  <div>
+    <div class="page-heading">{{ f.nom_cabine }}</div>
+    <div class="page-sub">{{ f.quartier_ville }} · visitée le {{ f.date_visite|date:"d/m/Y à H:i" }}
+      par {% if f.commercial %}<a class="link" href="{% url 'dashboard:utilisateur_detail' f.commercial.id %}">{{ f.commercial.prenom }} {{ f.commercial.nom }}</a>{% else %}un compte supprimé{% endif %}</div>
+  </div>
+</div>
+
+<div class="grid-auto">
+  <div class="panel">
+    <div class="panel-header"><div class="panel-title">Diagnostic</div></div>
+    <div class="panel-body" style="display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-size:13.5px">
+      <div style="color:var(--text3)">Contact</div><div>{{ f.nom_contact|default:"—" }}{% if f.telephone_contact %} · {{ f.telephone_contact }}{% endif %}</div>
+      <div style="color:var(--text3)">Gestion actuelle</div><div>{{ f.gestion_liste|join:", "|default:"—" }}{% if f.gestion_autre %} ({{ f.gestion_autre }}){% endif %}</div>
+      <div style="color:var(--text3)">Opérateurs</div><div>{{ f.operateurs_liste|join:", "|default:"—" }}{% if f.operateur_autre %} ({{ f.operateur_autre }}){% endif %}</div>
+      <div style="color:var(--text3)">Organisation</div><div>{{ f.organisation_liste|join:", "|default:"—" }}</div>
+      <div style="color:var(--text3)">Difficultés</div>
+      <div>{% for d in f.difficultes %}{{ forloop.counter }}. {{ d }}<br>{% empty %}—{% endfor %}</div>
+      <div style="color:var(--text3)">Fonction présentée</div><div>{{ f.fonction_presentee|default:"—" }}</div>
+      <div style="color:var(--text3)">Réaction</div><div>{{ f.get_reaction_display|default:"—" }}</div>
+      <div style="color:var(--text3)">Objection</div><div>{{ f.objection|default:"—" }}</div>
+      <div style="color:var(--text3)">Prochaine action</div><div>{{ f.get_prochaine_action_display|default:"—" }}{% if f.prochaine_action_autre %} : {{ f.prochaine_action_autre }}{% endif %}</div>
+      <div style="color:var(--text3)">Date de suivi</div>
+      <div {% if f.suivi_en_retard %}style="color:var(--red);font-weight:600"{% endif %}>{{ f.date_suivi|date:"d/m/Y"|default:"—" }}{% if f.suivi_en_retard %} · en retard{% endif %}</div>
+      <div style="color:var(--text3)">Notes</div><div>{{ f.notes|linebreaksbr|default:"—" }}</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header"><div class="panel-title">Suivi administration</div></div>
+    <div class="panel-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="suivi">
+        <label style="display:block;font-size:12px;color:var(--text3);margin-bottom:6px">Statut</label>
+        <select name="statut" style="width:100%;margin-bottom:14px">
+          {% for k, v in statuts %}<option value="{{ k }}" {% if f.statut == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+        </select>
+        <label style="display:block;font-size:12px;color:var(--text3);margin-bottom:6px">Note (visible par le commercial)</label>
+        <textarea name="note_admin" rows="5" style="width:100%;background:var(--bg3);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;font:inherit">{{ f.note_admin }}</textarea>
+        <button type="submit" class="btn btn-primary" style="margin-top:12px">Enregistrer</button>
+      </form>
+      <hr class="divider">
+      <form method="post" onsubmit="return confirm('Supprimer définitivement cette fiche ?')">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="supprimer">
+        <button type="submit" class="btn btn-danger btn-sm">🗑 Supprimer la fiche</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

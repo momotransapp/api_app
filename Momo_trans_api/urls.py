@@ -36,4 +36,5 @@ urlpatterns = [
     # WhiteNoise (qui s'est montrée peu fiable derrière Passenger sur LWS).
     path('static/<path:path>', static_serve, {'document_root': settings.STATIC_ROOT}),
     path('dashboard/', include('adminapp.urls')),
+    path('prospection/', include('adminapp.urls_prospection')),
 ]

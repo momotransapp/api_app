@@ -38,6 +38,7 @@ class Utilisateur(AbstractBaseUser, PermissionsMixin):
     is_active   = models.BooleanField(default=True)
     is_staff    = models.BooleanField(default=False)
     is_verified = models.BooleanField(default=False)  # email vérifié
+    is_commercial = models.BooleanField(default=False)  # accès aux fiches de prospection (site web)
     date_inscription = models.DateTimeField(auto_now_add=True)
 
     USERNAME_FIELD  = 'email'
@@ -406,3 +407,88 @@ class DemandeSuppressionCompte(models.Model):
     def __str__(self):
         contact = self.telephone or self.email or '(sans contact)'
         return f"Suppression demandée par {contact} ({self.get_statut_display()})"
+
+
+# ══════════════════════════════════════════════════════════════════════
+# PROSPECTION — fiche de diagnostic remplie par un commercial après
+# chaque visite de cabine (page web /prospection/), suivie dans le dashboard.
+# Les choix multiples sont stockés en texte séparé par des virgules.
+# ══════════════════════════════════════════════════════════════════════
+
+class FicheProspection(models.Model):
+    GESTION_CHOICES = [
+        ('cahier', 'Cahier'), ('excel', 'Excel'), ('application', 'Application'),
+        ('memoire', 'Mémoire / calcul manuel'), ('autre', 'Autre'),
+    ]
+    OPERATEUR_CHOICES = [('MTN', 'MTN'), ('Moov', 'Moov'), ('Celtiis', 'Celtiis'), ('autre', 'Autre')]
+    ORGANISATION_CHOICES = [
+        ('seul', 'Travaille seul'), ('agents', 'Plusieurs agents'), ('boutiques', 'Plusieurs boutiques'),
+    ]
+    REACTION_CHOICES = [
+        ('tres_interesse', 'Très intéressé'), ('interesse', 'Intéressé'),
+        ('hesitant', 'Hésitant'), ('pas_interesse', 'Pas intéressé'),
+    ]
+    ACTION_CHOICES = [
+        ('demonstration', 'Démonstration'), ('essai', 'Essai'), ('rappel', 'Rappel'), ('autre', 'Autre'),
+    ]
+    STATUT_CHOICES = [
+        ('a_suivre', 'À suivre'), ('converti', 'Converti (utilise MomoTrans)'), ('perdu', 'Perdu'),
+    ]
+
+    id              = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    commercial      = models.ForeignKey(Utilisateur, on_delete=models.SET_NULL, null=True,
+                                        related_name='fiches_prospection')
+    nom_cabine      = models.CharField(max_length=200)
+    nom_contact     = models.CharField(max_length=200, blank=True)
+    telephone_contact = models.CharField(max_length=30, blank=True)
+    quartier_ville  = models.CharField(max_length=200)
+    date_visite     = models.DateTimeField(default=timezone.now)
+    gestion_actuelle = models.CharField(max_length=100, blank=True)
+    gestion_autre   = models.CharField(max_length=200, blank=True)
+    operateurs      = models.CharField(max_length=100, blank=True)
+    operateur_autre = models.CharField(max_length=200, blank=True)
+    organisation    = models.CharField(max_length=100, blank=True)
+    difficulte_1    = models.CharField(max_length=300, blank=True)
+    difficulte_2    = models.CharField(max_length=300, blank=True)
+    difficulte_3    = models.CharField(max_length=300, blank=True)
+    fonction_presentee = models.CharField(max_length=300, blank=True)
+    reaction        = models.CharField(max_length=20, choices=REACTION_CHOICES, blank=True)
+    objection       = models.CharField(max_length=300, blank=True)
+    prochaine_action = models.CharField(max_length=20, choices=ACTION_CHOICES, blank=True)
+    prochaine_action_autre = models.CharField(max_length=200, blank=True)
+    date_suivi      = models.DateField(null=True, blank=True)
+    notes           = models.TextField(blank=True)
+    # Suivi par l'administration
+    statut          = models.CharField(max_length=20, choices=STATUT_CHOICES, default='a_suivre')
+    note_admin      = models.TextField(blank=True)
+    cree_le         = models.DateTimeField(auto_now_add=True)
+    mis_a_jour      = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-date_visite']
+        verbose_name = "Fiche de prospection"
+        verbose_name_plural = "Fiches de prospection"
+
+    def __str__(self):
+        return f"{self.nom_cabine} ({self.quartier_ville}) — {self.date_visite:%d/%m/%Y}"
+
+    @staticmethod
+    def _libelles(valeur, choix):
+        d = dict(choix)
+        return [d.get(v, v) for v in valeur.split(',') if v]
+
+    def gestion_liste(self):
+        return self._libelles(self.gestion_actuelle, self.GESTION_CHOICES)
+
+    def operateurs_liste(self):
+        return self._libelles(self.operateurs, self.OPERATEUR_CHOICES)
+
+    def organisation_liste(self):
+        return self._libelles(self.organisation, self.ORGANISATION_CHOICES)
+
+    def difficultes(self):
+        return [d for d in (self.difficulte_1, self.difficulte_2, self.difficulte_3) if d]
+
+    @property
+    def suivi_en_retard(self):
+        return self.statut == 'a_suivre' and self.date_suivi is not None and self.date_suivi < timezone.localdate()

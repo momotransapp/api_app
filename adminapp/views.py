@@ -251,6 +251,10 @@ def utilisateur_detail(request, user_id):
             user.is_active = not user.is_active
             user.save()
             messages.success(request, f"Compte {'activé' if user.is_active else 'désactivé'}.")
+        elif action == 'toggle_commercial':
+            user.is_commercial = not user.is_commercial
+            user.save()
+            messages.success(request, f"Accès commercial {'activé' if user.is_commercial else 'retiré'} pour {user.email}.")
         elif action == 'toggle_verified':
             user.is_verified = not user.is_verified
             user.save()

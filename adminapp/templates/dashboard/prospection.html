@@ -1,0 +1,110 @@
+{% extends 'dashboard/base.html' %}
+{% block title %}Prospection{% endblock %}
+{% block header_title %}Prospection terrain{% endblock %}
+{% block breadcrumb %}Commercial › Prospection{% endblock %}
+
+{% block content %}
+
+<div class="page-top">
+  <div>
+    <div class="page-heading">Prospection 📋</div>
+    <div class="page-sub">Fiches de visite remplies par les commerciaux sur <a class="link" href="{% url 'prospection:liste' %}" target="_blank">/prospection/</a> · accès donné depuis la fiche d'un utilisateur</div>
+  </div>
+  <a href="?{{ query }}{% if query %}&{% endif %}export=csv" class="btn btn-ghost">⬇ Export CSV</a>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card"><div class="kpi-value">{{ kpi.total }}</div><div class="kpi-label">Cabines visitées</div></div>
+  <div class="kpi-card"><div class="kpi-value">{{ kpi.interesses }}</div><div class="kpi-label">Intéressées</div></div>
+  <div class="kpi-card"><div class="kpi-value" style="{% if kpi.en_retard %}color:var(--red){% endif %}">{{ kpi.en_retard }}</div><div class="kpi-label">Relances en retard</div></div>
+  <div class="kpi-card"><div class="kpi-value" style="color:var(--green)">{{ kpi.convertis }}</div><div class="kpi-label">Converties</div></div>
+</div>
+
+{% if par_commercial %}
+<div class="panel" style="margin-bottom:20px">
+  <div class="panel-header"><div class="panel-title">Par commercial</div></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Commercial</th><th>Fiches</th><th>Converties</th></tr></thead>
+      <tbody>
+        {% for c in par_commercial %}
+        <tr>
+          <td class="td-main">{% if c.commercial__id %}<a class="link" href="?commercial={{ c.commercial__id }}">{{ c.commercial__prenom }} {{ c.commercial__nom }}</a>{% else %}Compte supprimé{% endif %}</td>
+          <td>{{ c.total }}</td>
+          <td>{{ c.convertis }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<form method="get" style="margin-bottom:20px">
+  <div class="filters">
+    <div class="search-box">
+      <span class="search-icon">🔍</span>
+      <input type="text" name="q" value="{{ filtres.q }}" placeholder="Cabine, quartier, contact, téléphone…">
+    </div>
+    <select name="commercial" onchange="this.form.submit()">
+      <option value="">Tous les commerciaux</option>
+      {% for c in commerciaux %}<option value="{{ c.id }}" {% if filtres.commercial == c.id|stringformat:"s" %}selected{% endif %}>{{ c.prenom }} {{ c.nom }}</option>{% endfor %}
+    </select>
+    <select name="reaction" onchange="this.form.submit()">
+      <option value="">Toutes réactions</option>
+      {% for k, v in reactions %}<option value="{{ k }}" {% if filtres.reaction == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    <select name="statut" onchange="this.form.submit()">
+      <option value="">Tous statuts</option>
+      <option value="en_retard" {% if filtres.statut == 'en_retard' %}selected{% endif %}>Relance en retard</option>
+      {% for k, v in statuts %}<option value="{{ k }}" {% if filtres.statut == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">Filtrer</button>
+    {% if query %}<a href="{% url 'dashboard:prospection' %}" class="btn btn-ghost">Réinitialiser</a>{% endif %}
+  </div>
+</form>
+
+<div class="panel">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Visite</th><th>Cabine</th><th>Commercial</th><th>Réaction</th><th>Prochaine action</th><th>Suivi</th><th>Statut</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for f in fiches %}
+        <tr>
+          <td>{{ f.date_visite|date:"d/m/Y H:i" }}</td>
+          <td>
+            <div class="td-main">{{ f.nom_cabine }}</div>
+            <div style="font-size:11px;color:var(--text3)">{{ f.quartier_ville }}{% if f.telephone_contact %} · {{ f.telephone_contact }}{% endif %}</div>
+          </td>
+          <td>{% if f.commercial %}{{ f.commercial.prenom }} {{ f.commercial.nom }}{% else %}—{% endif %}</td>
+          <td>
+            {% if f.reaction == 'tres_interesse' %}<span class="badge badge-green">Très intéressé</span>
+            {% elif f.reaction == 'interesse' %}<span class="badge badge-blue">Intéressé</span>
+            {% elif f.reaction == 'hesitant' %}<span class="badge badge-amber">Hésitant</span>
+            {% elif f.reaction == 'pas_interesse' %}<span class="badge badge-gray">Pas intéressé</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>{{ f.get_prochaine_action_display|default:"—" }}</td>
+          <td>
+            {% if f.date_suivi %}
+            <span {% if f.suivi_en_retard %}style="color:var(--red);font-weight:600"{% endif %}>{{ f.date_suivi|date:"d/m/Y" }}</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            {% if f.statut == 'converti' %}<span class="badge badge-green">Converti</span>
+            {% elif f.statut == 'perdu' %}<span class="badge badge-gray">Perdu</span>
+            {% elif f.suivi_en_retard %}<span class="badge badge-red">En retard</span>
+            {% else %}<span class="badge badge-amber">À suivre</span>{% endif %}
+          </td>
+          <td><a href="{% url 'dashboard:prospection_detail' f.id %}" class="btn btn-ghost btn-sm">Voir</a></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8"><div class="empty">Aucune fiche{% if query %} pour ces filtres{% endif %}.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
