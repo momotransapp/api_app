@@ -155,7 +155,8 @@ def envoi_code_autorise(utilisateur, type_code):
     """Empêche d'inonder une boîte mail de codes (bots, saisies répétées)."""
     maintenant = timezone.now()
     recents = CodeVerification.objects.filter(
-        utilisateur=utilisateur, type=type_code, cree_le__gte=maintenant - timedelta(hours=1),
+        utilisateur=utilisateur, type=type_code, utilise=False,
+        cree_le__gte=maintenant - timedelta(hours=1),
     )
     if recents.count() >= CODE_MAX_PAR_HEURE:
         return False
@@ -208,7 +209,7 @@ def creer_code(utilisateur, type_code):
 
 
 def envoyer_code_email(utilisateur, code_obj):
-    """Envoie le code de vérification/réinitialisation par email (best-effort)."""
+    """Envoie le code par email et retourne explicitement le résultat."""
     if code_obj.type == 'email':
         sujet   = "Vérifiez votre compte MomoTrans"
         message = (
@@ -227,9 +228,13 @@ def envoyer_code_email(utilisateur, code_obj):
         )
     try:
         send_mail(sujet, message, settings.DEFAULT_FROM_EMAIL, [utilisateur.email], fail_silently=False)
-    except Exception as e:
-        print(f"[EMAIL] Échec d'envoi à {utilisateur.email} : {e}")
-        print(f"[DEV] Code {code_obj.type} pour {utilisateur.email} : {code_obj.code}")
+        return True
+    except Exception:
+        # Ne jamais écrire le code dans les logs : il donne accès au compte.
+        logger.exception("[EMAIL] Échec d'envoi du code %s à %s", code_obj.type, utilisateur.email)
+        code_obj.utilise = True
+        code_obj.save(update_fields=['utilise'])
+        return False
 
 
 def trouver_utilisateur(email):
@@ -276,7 +281,10 @@ def inscription(request):
 
     # Envoi après la création : un échec d'email n'annule pas le compte,
     # l'utilisateur peut redemander un code depuis l'écran de vérification.
-    envoyer_code_email(utilisateur, code_obj)
+    if not envoyer_code_email(utilisateur, code_obj):
+        return Response({
+            "error": "Impossible d'envoyer le code de vérification pour le moment. Réessayez dans quelques minutes.",
+        }, status=503)
 
     return Response({
         "message": "Compte créé. Veuillez vérifier votre email.",
@@ -353,7 +361,11 @@ def connexion(request):
         # Renvoyer un code (dans la limite anti-abus) et envoyer l'app
         # vers l'écran de vérification.
         if envoi_code_autorise(utilisateur, 'email'):
-            envoyer_code_email(utilisateur, creer_code(utilisateur, 'email'))
+            if not envoyer_code_email(utilisateur, creer_code(utilisateur, 'email')):
+                return Response({
+                    "error": "Impossible d'envoyer le code de vérification pour le moment. Réessayez dans quelques minutes.",
+                    "code": "envoi_code_echec",
+                }, status=503)
         return Response({
             "error": "Compte non vérifié. Entrez le code envoyé à votre adresse email.",
             "code": "compte_non_verifie",
@@ -388,7 +400,8 @@ def renvoyer_code_verification(request):
     if not utilisateur or utilisateur.is_verified or not envoi_code_autorise(utilisateur, 'email'):
         return reponse
 
-    envoyer_code_email(utilisateur, creer_code(utilisateur, 'email'))
+    if not envoyer_code_email(utilisateur, creer_code(utilisateur, 'email')):
+        return Response({"error": "Impossible d'envoyer le code pour le moment. Réessayez dans quelques minutes."}, status=503)
     return reponse
 
 
@@ -417,7 +430,8 @@ def mot_de_passe_oublie(request):
         return Response({"message": "Si cet email existe, un code a été envoyé."})
 
     code_obj = creer_code(utilisateur, 'reset')
-    envoyer_code_email(utilisateur, code_obj)
+    if not envoyer_code_email(utilisateur, code_obj):
+        return Response({"error": "Impossible d'envoyer le code pour le moment. Réessayez dans quelques minutes."}, status=503)
 
     return Response({"message": "Si cet email existe, un code a été envoyé."})
 
